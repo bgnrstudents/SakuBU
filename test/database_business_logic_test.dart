@@ -4,6 +4,7 @@ import 'package:sakubu/core/database/app_database.dart';
 import 'package:sakubu/core/database/database_values.dart';
 import 'package:sakubu/core/utils/safe_to_spend_calculator.dart';
 import 'package:sakubu/features/ledger/data/internal_debt_repository_impl.dart';
+import 'package:sakubu/features/ledger/data/ledger_repository_impl.dart';
 import 'package:sakubu/features/vault/data/vault_repository_impl.dart';
 import 'package:sakubu/features/vault/domain/entities/vault_setup.dart';
 
@@ -228,6 +229,98 @@ void main() {
       595000,
     );
   });
+
+  test(
+    'operational expense and undo update the daily log atomically',
+    () async {
+      await vaultRepository.initialize(
+        VaultSetup.beasiswaUnggulan(),
+        now: start,
+      );
+      final ledger = LedgerRepositoryImpl(database);
+
+      final expenseId = await ledger.recordExpense(
+        walletType: WalletType.operational,
+        amount: 15000,
+        categoryTag: 'Makan',
+        now: start,
+      );
+
+      final logged = await database.select(database.dailyLogs).getSingle();
+      expect(logged.totalOperationalSpent, 15000);
+      expect(logged.dailyLimitSnapshot, 35483);
+      expect(
+        (await _getWallet(database, WalletType.operational)).currentBalance,
+        1085000,
+      );
+
+      await ledger.undoExpense(
+        expenseId,
+        now: start.add(const Duration(minutes: 1)),
+      );
+
+      final undoneLog = await database.select(database.dailyLogs).getSingle();
+      final transactions = await database.select(database.transactions).get();
+      expect(undoneLog.totalOperationalSpent, 0);
+      expect(
+        (await _getWallet(database, WalletType.operational)).currentBalance,
+        1100000,
+      );
+      expect(transactions, hasLength(5));
+      expect(transactions.last.type, 'EXPENSE_UNDO');
+    },
+  );
+
+  test(
+    'self-reward and academic expenses do not change operational daily logs',
+    () async {
+      await vaultRepository.initialize(
+        VaultSetup.beasiswaUnggulan(),
+        now: start,
+      );
+      final ledger = LedgerRepositoryImpl(database);
+
+      final rewardExpense = await ledger.recordExpense(
+        walletType: WalletType.selfReward,
+        amount: 50000,
+        categoryTag: 'Kopi',
+        now: start,
+      );
+      final academicExpense = await ledger.recordExpense(
+        walletType: WalletType.academic,
+        amount: 100000,
+        categoryTag: 'Buku/Modul',
+        now: start,
+      );
+
+      expect(await database.select(database.dailyLogs).get(), isEmpty);
+      expect(
+        (await _getWallet(database, WalletType.operational)).currentBalance,
+        1100000,
+      );
+      expect(
+        (await _getWallet(database, WalletType.selfReward)).currentBalance,
+        150000,
+      );
+      expect(
+        (await _getWallet(database, WalletType.academic)).currentBalance,
+        800000,
+      );
+
+      await ledger.undoExpense(rewardExpense, now: start);
+      await ledger.undoExpense(academicExpense, now: start);
+
+      expect(await database.select(database.dailyLogs).get(), isEmpty);
+      expect(
+        (await _getWallet(database, WalletType.selfReward)).currentBalance,
+        200000,
+      );
+      expect(
+        (await _getWallet(database, WalletType.academic)).currentBalance,
+        900000,
+      );
+    },
+  );
 }
 
 Future<Wallet> _getWallet(AppDatabase database, String type) =>
