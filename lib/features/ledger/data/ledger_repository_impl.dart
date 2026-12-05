@@ -136,7 +136,7 @@ class LedgerRepositoryImpl implements LedgerRepository {
       final existingReversal =
           await (_database.select(_database.transactions)..where(
                 (row) =>
-                    row.type.equals('EXPENSE_UNDO') &
+                    row.type.equals(TransactionType.expenseUndo) &
                     row.note.equals(reversalMarker),
               ))
               .getSingleOrNull();
@@ -193,7 +193,7 @@ class LedgerRepositoryImpl implements LedgerRepository {
               walletId: wallet.id,
               cycleId: Value(originalCycleId),
               amount: expense.amount,
-              type: 'EXPENSE_UNDO',
+              type: TransactionType.expenseUndo,
               categoryTag: expense.categoryTag,
               note: Value(reversalMarker),
               verificationStatus: Value(expense.verificationStatus),

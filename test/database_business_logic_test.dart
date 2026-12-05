@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sakubu/core/database/app_database.dart';
 import 'package:sakubu/core/database/database_values.dart';
 import 'package:sakubu/core/utils/safe_to_spend_calculator.dart';
+import 'package:sakubu/features/gamification/data/daily_check_in_repository_impl.dart';
 import 'package:sakubu/features/ledger/data/internal_debt_repository_impl.dart';
 import 'package:sakubu/features/ledger/data/ledger_repository_impl.dart';
 import 'package:sakubu/features/vault/data/vault_repository_impl.dart';
@@ -319,6 +320,60 @@ void main() {
         (await _getWallet(database, WalletType.academic)).currentBalance,
         900000,
       );
+    },
+  );
+
+  test(
+    'no-spend check-in marks today and increments current and longest streak',
+    () async {
+      await vaultRepository.initialize(
+        VaultSetup.beasiswaUnggulan(),
+        now: start,
+      );
+      final checkIn = DailyCheckInRepositoryImpl(database);
+
+      await checkIn.markNoSpendToday(now: start);
+
+      final log = await database.select(database.dailyLogs).getSingle();
+      final stats = await database.select(database.appStats).getSingle();
+      expect(log.status, 'NO_SPEND');
+      expect(log.totalOperationalSpent, 0);
+      expect(log.dailyLimitSnapshot, 35483);
+      expect(stats.currentStreak, 1);
+      expect(stats.longestStreak, 1);
+    },
+  );
+
+  test(
+    'no-spend check-in cannot be repeated or used after operational spending',
+    () async {
+      await vaultRepository.initialize(
+        VaultSetup.beasiswaUnggulan(),
+        now: start,
+      );
+      final checkIn = DailyCheckInRepositoryImpl(database);
+      final ledger = LedgerRepositoryImpl(database);
+
+      final expenseId = await ledger.recordExpense(
+        walletType: WalletType.operational,
+        amount: 1000,
+        categoryTag: 'Makan',
+        now: start,
+      );
+      await expectLater(
+        checkIn.markNoSpendToday(now: start),
+        throwsA(isA<StateError>()),
+      );
+      await ledger.undoExpense(expenseId, now: start);
+
+      await checkIn.markNoSpendToday(now: start);
+      await expectLater(
+        checkIn.markNoSpendToday(now: start),
+        throwsA(isA<StateError>()),
+      );
+      final stats = await database.select(database.appStats).getSingle();
+      expect(stats.currentStreak, 1);
+      expect(stats.longestStreak, 1);
     },
   );
 }

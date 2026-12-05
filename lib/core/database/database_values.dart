@@ -17,6 +17,7 @@ abstract final class DebtStatus {
 
 abstract final class TransactionType {
   static const expense = 'EXPENSE';
+  static const expenseUndo = 'EXPENSE_UNDO';
   static const drip = 'DRIP';
   static const sweep = 'SWEEP';
   static const debtBorrow = 'DEBT_BORROW';
