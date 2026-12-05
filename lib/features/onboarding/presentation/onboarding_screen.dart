@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:sakubu/core/providers/app_providers.dart';
 import 'package:sakubu/core/theme/app_theme.dart';
+import 'package:sakubu/core/presentation/main_shell.dart';
 import 'package:sakubu/features/vault/domain/entities/vault_setup.dart';
-import 'package:sakubu/features/vault/presentation/home_screen.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -102,7 +102,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       await ref.read(initializeVaultProvider).call(setup);
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+        MaterialPageRoute<void>(builder: (_) => const MainShell()),
       );
     } catch (error) {
       if (!mounted) return;

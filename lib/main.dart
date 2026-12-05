@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:sakubu/core/database/app_database.dart';
+import 'package:sakubu/core/presentation/main_shell.dart';
 import 'package:sakubu/core/providers/app_providers.dart';
 import 'package:sakubu/core/theme/app_theme.dart';
 import 'package:sakubu/features/onboarding/presentation/onboarding_screen.dart';
-import 'package:sakubu/features/vault/presentation/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('id_ID');
   final database = await AppDatabase.open();
   runApp(
     ProviderScope(
@@ -76,7 +78,7 @@ class _AppRouterState extends ConsumerState<AppRouter> {
         }
         return snapshot.data == null
             ? const OnboardingScreen()
-            : const HomeScreen();
+            : const MainShell();
       },
     );
   }
