@@ -46,10 +46,18 @@ class _AppRouterState extends ConsumerState<AppRouter> {
   @override
   void initState() {
     super.initState();
-    _vault = ref
-        .read(appDatabaseProvider)
-        .select(ref.read(appDatabaseProvider).masterVaults)
+    _vault = _prepareApp();
+  }
+
+  Future<MasterVault?> _prepareApp() async {
+    final database = ref.read(appDatabaseProvider);
+    final vault = await database
+        .select(database.masterVaults)
         .getSingleOrNull();
+    if (vault != null) {
+      await ref.read(evaluatePastDaysProvider).call();
+    }
+    return vault;
   }
 
   @override

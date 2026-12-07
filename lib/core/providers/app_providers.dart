@@ -5,6 +5,9 @@ import 'package:sakubu/core/database/database_values.dart';
 import 'package:sakubu/features/gamification/data/daily_check_in_repository_impl.dart';
 import 'package:sakubu/features/gamification/domain/repositories/daily_check_in_repository.dart';
 import 'package:sakubu/features/gamification/domain/usecases/mark_no_spend_today.dart';
+import 'package:sakubu/features/gamification/data/streak_rollover_repository_impl.dart';
+import 'package:sakubu/features/gamification/domain/repositories/streak_rollover_repository.dart';
+import 'package:sakubu/features/gamification/domain/usecases/evaluate_past_days.dart';
 import 'package:sakubu/features/ledger/data/internal_debt_repository_impl.dart';
 import 'package:sakubu/features/ledger/data/ledger_repository_impl.dart';
 import 'package:sakubu/features/ledger/domain/repositories/internal_debt_repository.dart';
@@ -13,6 +16,7 @@ import 'package:sakubu/features/ledger/domain/usecases/borrow_from_savings.dart'
 import 'package:sakubu/features/vault/domain/usecases/execute_monthly_drip.dart';
 import 'package:sakubu/features/ledger/domain/usecases/record_expense.dart';
 import 'package:sakubu/features/ledger/domain/usecases/undo_expense.dart';
+import 'package:sakubu/features/recap/data/backup_service.dart';
 import 'package:sakubu/features/vault/data/vault_repository_impl.dart';
 import 'package:sakubu/features/vault/domain/repositories/vault_repository.dart';
 import 'package:sakubu/features/vault/domain/usecases/initialize_vault.dart';
@@ -20,6 +24,10 @@ import 'package:sakubu/features/vault/domain/usecases/stretch_active_cycle.dart'
 
 final appDatabaseProvider = Provider<AppDatabase>(
   (ref) => throw StateError('AppDatabase must be provided at app startup.'),
+);
+
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(ref.watch(appDatabaseProvider)),
 );
 
 final privacyModeProvider = NotifierProvider<PrivacyModeNotifier, bool>(
@@ -75,6 +83,17 @@ final dailyCheckInRepositoryProvider = Provider<DailyCheckInRepository>(
 
 final markNoSpendTodayProvider = Provider<MarkNoSpendToday>(
   (ref) => MarkNoSpendToday(ref.watch(dailyCheckInRepositoryProvider)),
+);
+
+final streakRolloverRepositoryProvider = Provider<StreakRolloverRepository>(
+  (ref) => StreakRolloverRepositoryImpl(
+    ref.watch(appDatabaseProvider),
+    ref.watch(vaultRepositoryProvider),
+  ),
+);
+
+final evaluatePastDaysProvider = Provider<EvaluatePastDays>(
+  (ref) => EvaluatePastDays(ref.watch(streakRolloverRepositoryProvider)),
 );
 
 final masterVaultProvider = StreamProvider.autoDispose<MasterVault?>((ref) {
