@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:sakubu/core/database/database_values.dart';
 import 'package:sakubu/core/providers/app_providers.dart';
 import 'package:sakubu/core/theme/app_theme.dart';
+import 'package:sakubu/core/utils/receipt_storage_service.dart';
+import 'package:path/path.dart' as p;
 
 class ExpenseEntryResult {
   const ExpenseEntryResult({
@@ -18,7 +20,9 @@ class ExpenseEntryResult {
 }
 
 class LaunchToInputBottomSheet extends ConsumerStatefulWidget {
-  const LaunchToInputBottomSheet({super.key});
+  const LaunchToInputBottomSheet({this.initialReceiptPath, super.key});
+
+  final String? initialReceiptPath;
 
   @override
   ConsumerState<LaunchToInputBottomSheet> createState() =>
@@ -42,7 +46,8 @@ class _LaunchToInputBottomSheetState
   String _digits = '';
   String _walletType = WalletType.operational;
   late String _categoryTag = _defaultTag;
-  XFile? _receipt;
+  String? _receiptPath;
+  String? _receiptName;
   bool _isSaving = false;
   String? _error;
 
@@ -57,6 +62,15 @@ class _LaunchToInputBottomSheetState
     if (hour >= 11 && hour <= 14) return 'Makan Siang';
     if (hour >= 15 && hour <= 21) return 'Makan Malam/Jajan';
     return 'Lainnya';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _receiptPath = widget.initialReceiptPath;
+    if (_receiptPath != null) {
+      _receiptName = p.basename(_receiptPath!);
+    }
   }
 
   List<String> get _categoryTags {
@@ -112,10 +126,34 @@ class _LaunchToInputBottomSheetState
 
   Future<void> _pickReceipt() async {
     try {
-      final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Ambil foto'),
+                onTap: () => Navigator.pop(context, ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Pilih dari galeri'),
+                onTap: () => Navigator.pop(context, ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (source == null) return;
+      final file = await ImagePicker().pickImage(source: source);
       if (!mounted || file == null) return;
+      final compressedPath = await const ReceiptStorageService()
+          .compressAndStore(file.path);
+      if (!mounted) return;
       setState(() {
-        _receipt = file;
+        _receiptPath = compressedPath;
+        _receiptName = p.basename(compressedPath);
         _error = null;
       });
     } catch (error) {
@@ -141,7 +179,7 @@ class _LaunchToInputBottomSheetState
             walletType: _walletType,
             amount: _amount,
             categoryTag: _categoryTag,
-            receiptPath: _receipt?.path,
+            receiptPath: _receiptPath,
           );
       if (!mounted) return;
       Navigator.of(context)
@@ -397,12 +435,12 @@ class _LaunchToInputBottomSheetState
     return OutlinedButton.icon(
       onPressed: _pickReceipt,
       icon: Icon(
-        _receipt == null ? Icons.add_a_photo_outlined : Icons.check_circle,
+        _receiptPath == null ? Icons.add_a_photo_outlined : Icons.check_circle,
       ),
       label: Text(
-        _receipt == null
+        _receiptPath == null
             ? 'Lampirkan Bukti SS/Struk${_requiresProof ? ' • Disarankan' : ''}'
-            : 'Bukti terlampir: ${_receipt!.name}',
+            : 'Bukti terlampir: $_receiptName',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
